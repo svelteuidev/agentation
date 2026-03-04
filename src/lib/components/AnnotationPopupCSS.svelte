@@ -1,5 +1,29 @@
+<script lang="ts" module>
+	export type AnnotationPopupCSSProps = {
+		element: string;
+		timestamp?: string;
+		selectedText?: string;
+		placeholder?: string;
+		initialValue?: string;
+		submitLabel?: string;
+		accentColor?: string;
+		isExiting?: boolean;
+		lightMode?: boolean;
+		computedStyles?: Record<string, string>;
+		popupStyle?: string;
+		allowDelete?: boolean;
+	};
+
+	export type AnnotationPopupCSSHandle = {
+		shake: () => void;
+	};
+</script>
+
 <script lang="ts">
-	import { createEventDispatcher, onMount } from 'svelte';
+	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+	import { originalSetTimeout } from '../core/freeze-animations.js';
+	import { IconTrash } from './icons/index.js';
+	import './annotation-popup.scss';
 
 	const dispatch = createEventDispatcher<{
 		submit: { text: string };
@@ -9,23 +33,27 @@
 
 	let {
 		element,
+		timestamp,
 		selectedText,
 		placeholder = 'What should change?',
 		initialValue = '',
 		submitLabel = 'Add',
-		accentColor = '#3c82f7'
-	}: {
-		element: string;
-		selectedText?: string;
-		placeholder?: string;
-		initialValue?: string;
-		submitLabel?: string;
-		accentColor?: string;
-	} = $props();
+		accentColor = '#3c82f7',
+		isExiting = false,
+		lightMode = false,
+		computedStyles,
+		popupStyle = '',
+		allowDelete = true
+	}: AnnotationPopupCSSProps = $props();
 
 	let text = $state('');
-	let textareaEl: HTMLTextAreaElement | null = null;
 	let isShaking = $state(false);
+	let animState = $state<'initial' | 'enter' | 'entered' | 'exit'>('initial');
+	let isFocused = $state(false);
+	let isStylesExpanded = $state(false);
+	let textareaRef: HTMLTextAreaElement | null = null;
+	let cancelTimer: ReturnType<typeof setTimeout> | null = null;
+	let shakeTimer: ReturnType<typeof setTimeout> | null = null;
 
 	$effect(() => {
 		if (text.length === 0) {
@@ -33,16 +61,52 @@
 		}
 	});
 
+	$effect(() => {
+		if (isExiting && animState !== 'exit') {
+			animState = 'exit';
+		}
+	});
+
 	onMount(() => {
-		textareaEl?.focus();
-		textareaEl?.setSelectionRange(textareaEl.value.length, textareaEl.value.length);
+		const enterTimer = originalSetTimeout(() => {
+			animState = 'enter';
+		}, 0);
+		const enteredTimer = originalSetTimeout(() => {
+			animState = 'entered';
+		}, 200);
+		const focusTimer = originalSetTimeout(() => {
+			if (!textareaRef) return;
+			textareaRef.focus();
+			textareaRef.selectionStart = textareaRef.selectionEnd = textareaRef.value.length;
+			textareaRef.scrollTop = textareaRef.scrollHeight;
+		}, 50);
+
+		return () => {
+			clearTimeout(enterTimer);
+			clearTimeout(enteredTimer);
+			clearTimeout(focusTimer);
+		};
+	});
+
+	onDestroy(() => {
+		if (cancelTimer) clearTimeout(cancelTimer);
+		if (shakeTimer) clearTimeout(shakeTimer);
 	});
 
 	export function shake() {
-		isShaking = false;
-		requestAnimationFrame(() => {
-			isShaking = true;
-		});
+		if (shakeTimer) clearTimeout(shakeTimer);
+		isShaking = true;
+		shakeTimer = originalSetTimeout(() => {
+			isShaking = false;
+			textareaRef?.focus();
+		}, 250);
+	}
+
+	function handleCancel() {
+		animState = 'exit';
+		cancelTimer = originalSetTimeout(() => {
+			dispatch('cancel');
+		}, 150);
 	}
 
 	function handleSubmit() {
@@ -51,152 +115,130 @@
 		dispatch('submit', { text: trimmed });
 	}
 
-	function handleKeyDown(event: KeyboardEvent) {
-		if (event.key === 'Escape') {
-			dispatch('cancel');
-			return;
-		}
-		if (event.key === 'Enter' && !event.shiftKey) {
-			event.preventDefault();
+	function handleKeyDown(e: KeyboardEvent) {
+		if (e.key === 'Enter' && !e.shiftKey) {
+			e.preventDefault();
 			handleSubmit();
+		}
+		if (e.key === 'Escape') {
+			handleCancel();
 		}
 	}
 
-	function handleAnimationEnd() {
-		isShaking = false;
-	}
+	const popupClassName = $derived(
+		[
+			'popup',
+			lightMode ? 'light' : '',
+			animState === 'enter' ? 'enter' : '',
+			animState === 'entered' ? 'entered' : '',
+			animState === 'exit' ? 'exit' : '',
+			isShaking ? 'shake' : ''
+		]
+			.filter(Boolean)
+			.join(' ')
+	);
 </script>
 
 <div
-	class="popup"
-	class:shake={isShaking}
+	class={popupClassName}
+	data-annotation-popup
 	role="dialog"
 	aria-label="Annotation editor"
 	tabindex="-1"
-	onpointerdown={(event) => event.stopPropagation()}
-	onanimationend={handleAnimationEnd}
+	style={popupStyle}
+	onpointerdown={(e) => e.stopPropagation()}
 >
-	<div class="header">{element}</div>
-	{#if selectedText}
-		<div class="quote">"{selectedText.slice(0, 80)}{selectedText.length > 80 ? '...' : ''}"</div>
+	<div class="header">
+		{#if computedStyles && Object.keys(computedStyles).length > 0}
+			<button
+				type="button"
+				class="headerToggle"
+				onclick={() => {
+					const wasExpanded = isStylesExpanded;
+					isStylesExpanded = !isStylesExpanded;
+					if (wasExpanded) originalSetTimeout(() => textareaRef?.focus(), 0);
+				}}
+			>
+				<svg
+					class="chevron {isStylesExpanded ? 'expanded' : ''}"
+					width="14"
+					height="14"
+					viewBox="0 0 14 14"
+					fill="none"
+				>
+					<path
+						d="M5.5 10.25L9 7.25L5.75 4"
+						stroke="currentColor"
+						stroke-width="1.5"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+					/>
+				</svg>
+				<span class="element">{element}</span>
+			</button>
+		{:else}
+			<span class="element">{element}</span>
+		{/if}
+		{#if timestamp}
+			<span class="timestamp">{timestamp}</span>
+		{/if}
+	</div>
+
+	{#if computedStyles && Object.keys(computedStyles).length > 0}
+		<div class="stylesWrapper {isStylesExpanded ? 'expanded' : ''}">
+			<div class="stylesInner">
+				<div class="stylesBlock">
+					{#each Object.entries(computedStyles) as [key, value] (key)}
+						<div class="styleLine">
+							<span class="styleProperty">{key.replace(/([A-Z])/g, '-$1').toLowerCase()}</span>
+							: <span class="styleValue">{value}</span>;
+						</div>
+					{/each}
+				</div>
+			</div>
+		</div>
 	{/if}
+
+	{#if selectedText}
+		<div class="quote">
+			&ldquo;{selectedText.slice(0, 80)}{selectedText.length > 80 ? '...' : ''}&rdquo;
+		</div>
+	{/if}
+
 	<textarea
-		bind:this={textareaEl}
-		bind:value={text}
+		bind:this={textareaRef}
 		class="textarea"
-		style={`border-color: ${accentColor};`}
-		rows="3"
+		style={`border-color: ${isFocused ? accentColor : ''}`}
 		{placeholder}
+		rows="2"
+		bind:value={text}
 		onkeydown={handleKeyDown}
+		onfocus={() => (isFocused = true)}
+		onblur={() => (isFocused = false)}
 	></textarea>
+
 	<div class="actions">
-		<button type="button" class="danger" onclick={() => dispatch('delete')}>Delete</button>
-		<button type="button" onclick={() => dispatch('cancel')}>Cancel</button>
-		<button type="button" class="primary" onclick={handleSubmit}>{submitLabel}</button>
+		{#if allowDelete}
+			<div class="deleteWrapper">
+				<button
+					type="button"
+					class="deleteButton"
+					onclick={() => dispatch('delete')}
+					aria-label="Delete annotation"
+				>
+					<IconTrash size={22} />
+				</button>
+			</div>
+		{/if}
+		<button type="button" class="cancel" onclick={handleCancel}>Cancel</button>
+		<button
+			type="button"
+			class="submit"
+			style={`background-color:${accentColor};opacity:${text.trim() ? 1 : 0.4};`}
+			onclick={handleSubmit}
+			disabled={!text.trim()}
+		>
+			{submitLabel}
+		</button>
 	</div>
 </div>
-
-<style>
-	.popup {
-		position: fixed;
-		z-index: 100030;
-		right: 16px;
-		bottom: 88px;
-		width: 320px;
-		border-radius: 12px;
-		background: #1f1f1f;
-		color: #fff;
-		border: 1px solid #393939;
-		box-shadow: 0 10px 40px rgba(0, 0, 0, 0.32);
-		padding: 12px;
-		animation: popup-enter 150ms ease-out;
-	}
-
-	.shake {
-		animation: popup-shake 220ms cubic-bezier(0.36, 0, 0.66, -0.56);
-	}
-
-	.header {
-		font-size: 13px;
-		font-weight: 600;
-		margin-bottom: 8px;
-	}
-
-	.quote {
-		font-size: 12px;
-		color: #c1c1c1;
-		margin-bottom: 8px;
-	}
-
-	.textarea {
-		width: 100%;
-		resize: vertical;
-		min-height: 70px;
-		border-radius: 8px;
-		border: 1px solid #4d4d4d;
-		background: #121212;
-		color: #fff;
-		padding: 8px;
-		outline: none;
-	}
-
-	.actions {
-		margin-top: 10px;
-		display: flex;
-		gap: 8px;
-		justify-content: flex-end;
-	}
-
-	button {
-		border-radius: 8px;
-		border: 1px solid #404040;
-		background: #2a2a2a;
-		color: #fff;
-		padding: 6px 10px;
-		cursor: pointer;
-		font-size: 12px;
-	}
-
-	.primary {
-		background: #3c82f7;
-		border-color: #3c82f7;
-	}
-
-	.danger {
-		margin-right: auto;
-		background: #3a1a1a;
-		border-color: #6a2828;
-	}
-
-	@keyframes popup-enter {
-		from {
-			opacity: 0;
-			transform: translateY(8px) scale(0.98);
-		}
-		to {
-			opacity: 1;
-			transform: translateY(0) scale(1);
-		}
-	}
-
-	@keyframes popup-shake {
-		0% {
-			transform: translateX(0);
-		}
-		20% {
-			transform: translateX(-5px);
-		}
-		40% {
-			transform: translateX(5px);
-		}
-		60% {
-			transform: translateX(-3px);
-		}
-		80% {
-			transform: translateX(3px);
-		}
-		100% {
-			transform: translateX(0);
-		}
-	}
-</style>

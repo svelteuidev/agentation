@@ -3,323 +3,349 @@
 	import { Agentation } from '../lib/index.js';
 
 	let mounted = false;
-
 	onMount(() => {
 		mounted = true;
 	});
 </script>
 
-<main class="page">
-	<header class="hero">
-		<div>
-			<p class="eyebrow">Agentation Svelte Demo</p>
-			<h1>Interactive Test Surface</h1>
-			<p>
-				Use the floating toolbar to annotate cards, controls, forms, text, tables, and animated
-				elements.
-			</p>
-		</div>
-		<div class="hero-actions">
-			<button class="primary">Ship Changes</button>
-			<button>Preview Build</button>
-		</div>
+<div class="surface" data-testid="parity-surface">
+	<header class="topbar" data-testid="topbar-sticky">
+		<div class="dots"><span></span><span></span><span></span></div>
+		<div class="url">localhost:3000</div>
 	</header>
 
-	<section class="grid">
-		<article class="card">
-			<h2>Design Review</h2>
-			<p>Highlight spacing, typography, or visual hierarchy issues.</p>
-			<div class="chips">
-				<span>layout</span>
-				<span>copy</span>
-				<span>contrast</span>
-			</div>
-		</article>
+	<div class="layout">
+		<aside class="sidebar" data-testid="sidebar-fixed">
+			<div class="slot"></div>
+			<div class="slot"></div>
+			<div class="slot"></div>
+			<div class="slot"></div>
+		</aside>
 
-		<article class="card">
-			<h2>Interactive Controls</h2>
-			<div class="row">
-				<label class="toggle">
-					<input type="checkbox" checked />
-					Enable Beta
-				</label>
-				<label>
-					Stage
-					<select>
-						<option>Development</option>
-						<option>Staging</option>
-						<option>Production</option>
-					</select>
-				</label>
-			</div>
-			<div class="row">
-				<button>Run checks</button>
-				<button class="ghost">Open logs</button>
-			</div>
-		</article>
+		<main class="content">
+			<section class="hero card" data-testid="hero">
+				<div class="hero-title">Benji's Dashboard</div>
+				<button class="cta" data-testid="hero-add">+</button>
+			</section>
 
-		<article class="card">
-			<h2>Animated Target</h2>
-			<p>Try freeze mode while this animation is running.</p>
-			<div class="pulse"></div>
-		</article>
-	</section>
+			<section class="row" data-testid="metrics-row">
+				<article class="card metric" data-testid="metric-1">
+					<div class="line w40"></div>
+					<div class="pill w35"></div>
+				</article>
+				<article class="card metric" data-testid="metric-2">
+					<div class="line w45"></div>
+					<div class="pill w30"></div>
+				</article>
+				<article class="card metric" data-testid="metric-3">
+					<div class="line w35"></div>
+					<div class="pill w25"></div>
+				</article>
+			</section>
 
-	<section class="panel">
-		<h2>Feedback Form</h2>
-		<div class="form-grid">
-			<label>
-				Issue title
-				<input type="text" placeholder="Button misaligned on tablet" />
-			</label>
-			<label>
-				Severity
-				<select>
-					<option>Blocking</option>
-					<option>Important</option>
-					<option>Suggestion</option>
-				</select>
-			</label>
-			<label class="full">
-				Description
-				<textarea rows="4" placeholder="Describe expected and actual behavior..."></textarea>
-			</label>
-		</div>
-	</section>
+			<section class="panel" data-testid="interactive-panel">
+				<div class="panel-head">
+					<div class="line w25"></div>
+					<div class="line w18"></div>
+					<div class="line w15"></div>
+				</div>
+				<div class="panel-row">
+					<button data-testid="action-primary">Run checks</button>
+					<button data-testid="action-secondary">Open logs</button>
+					<label><input type="checkbox" checked /> Enable beta</label>
+				</div>
+			</section>
 
-	<section class="panel">
-		<h2>Table Content</h2>
-		<table>
-			<thead>
-				<tr>
-					<th>Feature</th>
-					<th>Status</th>
-					<th>Owner</th>
-				</tr>
-			</thead>
-			<tbody>
-				<tr>
-					<td>Toolbar Core</td>
-					<td><span class="ok">Done</span></td>
-					<td>UI Team</td>
-				</tr>
-				<tr>
-					<td>Webhook Sync</td>
-					<td><span class="warn">In Review</span></td>
-					<td>Platform</td>
-				</tr>
-				<tr>
-					<td>Draw Mode</td>
-					<td><span class="todo">Planned</span></td>
-					<td>Next Milestone</td>
-				</tr>
-			</tbody>
-		</table>
-	</section>
-</main>
+			<section class="panel table" data-testid="table-panel">
+				<div class="table-row" data-testid="table-row-1">
+					<span class="line w22"></span><span class="line w18"></span><span class="pill w10"></span>
+				</div>
+				<div class="table-row" data-testid="table-row-2">
+					<span class="line w20"></span><span class="line w15"></span><span class="pill w12"></span>
+				</div>
+				<div class="table-row" data-testid="table-row-3">
+					<span class="line w16"></span><span class="line w18"></span><span class="pill w14"></span>
+				</div>
+			</section>
+
+			<section class="animation panel" data-testid="animation-target">
+				<div class="glow"></div>
+			</section>
+
+			<section class="overlay-test" data-testid="overlay-test">
+				<div class="layer a">Layer A</div>
+				<div class="layer b">Layer B</div>
+			</section>
+
+			<section class="long-copy panel" data-testid="text-selection-target">
+				<h2>Long Scroll Content</h2>
+				<p>
+					Select parts of this paragraph to verify text-selection annotation behavior and popup
+					placement across long scrolled pages.
+				</p>
+			</section>
+
+			{#each Array.from({ length: 8 }, (_, i) => i + 1) as n (n)}
+				<section class="panel filler" data-testid={`filler-${n}`}>
+					<div class="line w30"></div>
+					<div class="line w50"></div>
+				</section>
+			{/each}
+		</main>
+	</div>
+</div>
 
 {#if mounted}
 	<Agentation />
 {/if}
 
 <style>
-	.page {
-		max-width: 1100px;
-		margin: 0 auto;
-		padding: 2rem 1rem 7rem;
-		display: grid;
-		gap: 1rem;
-		color: #f5f7fb;
+	:global(body) {
+		background: #efefef;
 	}
-
-	.hero,
+	.surface {
+		max-width: 1080px;
+		margin: 24px auto 80px;
+		background: #f5f5f5;
+		border: 1px solid #d7d7d7;
+		border-radius: 24px;
+		overflow: hidden;
+		box-shadow: 0 16px 40px rgba(0, 0, 0, 0.08);
+	}
+	.topbar {
+		position: sticky;
+		top: 0;
+		z-index: 20;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		padding: 18px 20px;
+		background: #ececec;
+		border-bottom: 1px solid #ddd;
+	}
+	.dots {
+		display: flex;
+		gap: 8px;
+	}
+	.dots span {
+		width: 16px;
+		height: 16px;
+		border-radius: 999px;
+		background: #ddd;
+	}
+	.url {
+		flex: 1;
+		background: #e1e1e1;
+		border-radius: 12px;
+		padding: 6px 16px;
+		color: #909090;
+		font-size: 34px;
+		line-height: 1;
+		transform: scale(0.35);
+		transform-origin: left center;
+	}
+	.layout {
+		display: grid;
+		grid-template-columns: 88px 1fr;
+		min-height: 1400px;
+	}
+	.sidebar {
+		position: sticky;
+		top: 78px;
+		height: calc(100vh - 110px);
+		padding: 24px 14px;
+		display: grid;
+		gap: 16px;
+		background: #ececec;
+		border-right: 1px solid #dcdcdc;
+	}
+	.slot {
+		height: 32px;
+		border-radius: 10px;
+		background: #d7d7d7;
+	}
+	.content {
+		padding: 22px 26px 60px;
+		display: grid;
+		gap: 16px;
+	}
 	.card,
 	.panel {
-		border: 1px solid #2a3552;
+		background: #f2f2f2;
+		border: 1px solid #dfdfdf;
 		border-radius: 14px;
-		background: linear-gradient(160deg, #101828, #111f3d);
-		padding: 1rem;
+		padding: 14px;
 	}
-
 	.hero {
 		display: flex;
 		justify-content: space-between;
-		gap: 1rem;
-		align-items: flex-end;
+		align-items: center;
 	}
-
-	.eyebrow {
-		font-size: 0.78rem;
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-		color: #95b5ff;
-		margin-bottom: 0.4rem;
+	.hero-title {
+		color: #767676;
+		font-size: 16px;
+		font-weight: 600;
 	}
-
-	.hero h1 {
-		font-size: 2rem;
-		line-height: 1.1;
-		margin: 0 0 0.35rem;
+	.cta {
+		width: 78px;
+		height: 42px;
+		border-radius: 12px;
+		border: none;
+		font-size: 32px;
+		line-height: 1;
+		background: #dedede;
+		color: #444;
 	}
-
-	.hero-actions {
-		display: flex;
-		gap: 0.5rem;
-	}
-
-	.grid {
-		display: grid;
-		grid-template-columns: repeat(3, minmax(0, 1fr));
-		gap: 1rem;
-	}
-
-	h2 {
-		margin: 0 0 0.5rem;
-		font-size: 1.05rem;
-	}
-
-	p {
-		color: #c7d2e8;
-		margin: 0;
-	}
-
 	.row {
+		display: grid;
+		grid-template-columns: repeat(3, 1fr);
+		gap: 12px;
+	}
+	.metric {
+		height: 82px;
+	}
+	.panel-head,
+	.panel-row,
+	.table-row {
 		display: flex;
-		gap: 0.6rem;
 		align-items: center;
-		margin-top: 0.7rem;
+		gap: 12px;
 	}
-
-	.toggle {
-		display: flex;
-		gap: 0.4rem;
-		align-items: center;
+	.panel-row {
+		margin-top: 10px;
 	}
-
-	.chips {
-		display: flex;
-		gap: 0.4rem;
-		margin-top: 0.8rem;
+	.table-row {
+		padding: 12px 0;
+		border-bottom: 1px solid #e2e2e2;
 	}
-
-	.chips span {
-		font-size: 0.72rem;
-		padding: 0.2rem 0.5rem;
-		border: 1px solid #38518b;
-		border-radius: 999px;
-		color: #c4d8ff;
+	.table-row:last-child {
+		border-bottom: 0;
 	}
-
 	button,
-	input,
-	select,
-	textarea {
-		border-radius: 8px;
-		border: 1px solid #31477b;
-		background: #0e1830;
-		color: #eef3ff;
-		padding: 0.45rem 0.6rem;
+	input {
+		border: 1px solid #d2d2d2;
+		border-radius: 9px;
+		background: #ededed;
+		padding: 7px 10px;
+		color: #5e5e5e;
 	}
-
-	button {
-		cursor: pointer;
+	label {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		color: #7a7a7a;
 	}
-
-	button.primary {
-		background: #2f78ff;
-		border-color: #2f78ff;
+	.line,
+	.pill {
+		display: block;
+		height: 12px;
+		border-radius: 999px;
+		background: #dcdcdc;
 	}
-
-	button.ghost {
-		background: transparent;
+	.pill {
+		height: 18px;
 	}
-
-	.pulse {
-		margin-top: 0.75rem;
-		height: 54px;
-		border-radius: 10px;
-		background: linear-gradient(90deg, #295ec5, #58a6ff);
-		animation: pulse 2s ease-in-out infinite;
+	.w10 {
+		width: 10%;
 	}
-
+	.w12 {
+		width: 12%;
+	}
+	.w14 {
+		width: 14%;
+	}
+	.w15 {
+		width: 15%;
+	}
+	.w16 {
+		width: 16%;
+	}
+	.w18 {
+		width: 18%;
+	}
+	.w20 {
+		width: 20%;
+	}
+	.w22 {
+		width: 22%;
+	}
+	.w25 {
+		width: 25%;
+	}
+	.w30 {
+		width: 30%;
+	}
+	.w35 {
+		width: 35%;
+	}
+	.w40 {
+		width: 40%;
+	}
+	.w45 {
+		width: 45%;
+	}
+	.w50 {
+		width: 50%;
+	}
+	.animation .glow {
+		height: 70px;
+		border-radius: 12px;
+		background: linear-gradient(90deg, #dadada, #f1f1f1);
+		animation: pulse 2.2s ease-in-out infinite;
+	}
 	@keyframes pulse {
-		0% {
-			transform: scale(1);
-			opacity: 0.65;
-		}
-		50% {
-			transform: scale(1.03);
-			opacity: 1;
-		}
+		0%,
 		100% {
 			transform: scale(1);
 			opacity: 0.65;
 		}
+		50% {
+			transform: scale(1.02);
+			opacity: 1;
+		}
 	}
-
-	.form-grid {
+	.overlay-test {
+		position: relative;
+		height: 120px;
+	}
+	.layer {
+		position: absolute;
+		inset: 20px auto auto 20px;
+		padding: 12px 14px;
+		border-radius: 10px;
+		background: #dcdcdc;
+		color: #666;
+	}
+	.layer.b {
+		left: 170px;
+		top: 32px;
+		z-index: 4;
+		background: #cfcfcf;
+	}
+	.long-copy h2 {
+		margin: 0 0 8px;
+		font-size: 16px;
+		color: #6b6b6b;
+	}
+	.long-copy p {
+		margin: 0;
+		color: #868686;
+		line-height: 1.6;
+	}
+	.filler {
+		height: 120px;
 		display: grid;
-		grid-template-columns: repeat(2, minmax(0, 1fr));
-		gap: 0.75rem;
+		align-content: center;
+		gap: 12px;
 	}
-
-	label {
-		display: grid;
-		gap: 0.35rem;
-		font-size: 0.88rem;
-		color: #d3e0ff;
-	}
-
-	label.full {
-		grid-column: 1 / -1;
-	}
-
-	table {
-		width: 100%;
-		border-collapse: collapse;
-	}
-
-	th,
-	td {
-		padding: 0.6rem 0.5rem;
-		text-align: left;
-		border-bottom: 1px solid #253250;
-	}
-
-	.ok,
-	.warn,
-	.todo {
-		padding: 0.12rem 0.45rem;
-		border-radius: 999px;
-		font-size: 0.76rem;
-	}
-
-	.ok {
-		background: #113d26;
-		color: #7be8ab;
-	}
-
-	.warn {
-		background: #41360e;
-		color: #f8dd72;
-	}
-
-	.todo {
-		background: #2f2144;
-		color: #d4b5ff;
-	}
-
 	@media (max-width: 900px) {
-		.grid {
+		.layout {
 			grid-template-columns: 1fr;
 		}
-
-		.hero {
-			flex-direction: column;
-			align-items: flex-start;
+		.sidebar {
+			display: none;
 		}
-
-		.form-grid {
+		.row {
 			grid-template-columns: 1fr;
 		}
 	}

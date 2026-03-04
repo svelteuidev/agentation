@@ -21,6 +21,13 @@ export type {
 	PageFeedbackToolbarCSSProps
 } from './components/PageFeedbackToolbarCSS.svelte';
 
+export type {
+	AnnotationPopupCSSProps,
+	AnnotationPopupCSSHandle
+} from './components/AnnotationPopupCSS.svelte';
+
+export * from './components/icons/index.js';
+
 export {
 	identifyElement,
 	identifyAnimationElement,
