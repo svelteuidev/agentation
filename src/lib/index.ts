@@ -23,12 +23,44 @@ export type {
 
 export {
 	identifyElement,
+	identifyAnimationElement,
 	getElementPath,
 	getNearbyText,
 	getElementClasses,
+	deepElementFromPoint,
 	isInShadowDOM,
 	getShadowHost,
-	closestCrossingShadow
+	closestCrossingShadow,
+	getNearbyElements,
+	getComputedStylesSnapshot,
+	getDetailedComputedStyles,
+	getForensicComputedStyles,
+	parseComputedStylesString,
+	getAccessibilityInfo,
+	getFullElementPath
 } from './core/element-identification.js';
 
-export { loadAnnotations, saveAnnotations, getStorageKey } from './core/storage.js';
+export {
+	loadAnnotations,
+	saveAnnotations,
+	getStorageKey,
+	clearAnnotations,
+	loadAllAnnotations,
+	saveAnnotationsWithSyncMarker,
+	getUnsyncedAnnotations,
+	clearSyncMarkers,
+	getSessionStorageKey,
+	loadSessionId,
+	saveSessionId,
+	clearSessionId
+} from './core/storage.js';
+
+export {
+	listSessions,
+	createSession,
+	getSession,
+	syncAnnotation,
+	updateAnnotation,
+	deleteAnnotation,
+	requestAction
+} from './core/sync.js';

@@ -33,6 +33,7 @@
 	import type { Annotation as AnnotationType } from '../types.js';
 	import {
 		closestCrossingShadow,
+		deepElementFromPoint,
 		getAccessibilityInfo,
 		getElementClasses,
 		getForensicComputedStyles,
@@ -129,22 +130,62 @@
 	let editingAnnotation = $state<AnnotationType | null>(null);
 	let copied = $state(false);
 	let sendState = $state<'idle' | 'sending' | 'sent' | 'failed'>('idle');
-	let currentSessionId = $state<string | null>(initialSessionId ?? null);
-	let connectionStatus = $state<'disconnected' | 'connecting' | 'connected'>(
-		endpoint ? 'connecting' : 'disconnected'
-	);
+	let currentSessionId = $state<string | null>(null);
+	let connectionStatus = $state<'disconnected' | 'connecting' | 'connected'>('disconnected');
 	let showSettings = $state(false);
 	let tooltip = $state('');
-
-	let pendingMultiElements: Array<{
-		element: HTMLElement;
-		rect: DOMRect;
+	let hoverInfo = $state<{
 		name: string;
 		path: string;
-	}> = [];
+		rect: { x: number; y: number; width: number; height: number };
+	} | null>(null);
+	let hoverPosition = $state({ x: 0, y: 0 });
+	let hoveredMarkerRects = $state<Array<{ x: number; y: number; width: number; height: number }>>(
+		[]
+	);
+	let toolbarPosition = $state<{ x: number; y: number } | null>(null);
+	let isSelectionDragging = $state(false);
+	let dragStart = $state<{ x: number; y: number } | null>(null);
+	let dragCurrent = $state<{ x: number; y: number } | null>(null);
+	let suppressClickOnce = false;
+	let toolbarDragStart: { mouseX: number; mouseY: number; x: number; y: number } | null = null;
+
+	let pendingMultiElements = $state<
+		Array<{
+			element: HTMLElement;
+			rect: DOMRect;
+			name: string;
+			path: string;
+		}>
+	>([]);
+
+	const TOOLBAR_POSITION_KEY = 'feedback-toolbar-position';
+
+	$effect(() => {
+		if (!mounted && initialSessionId && !currentSessionId) {
+			currentSessionId = initialSessionId;
+		}
+		if (!mounted) {
+			connectionStatus = endpoint ? 'connecting' : 'disconnected';
+		}
+	});
 
 	const pathname =
 		typeof window !== 'undefined' && window.location ? window.location.pathname : '/';
+
+	function getToolbarHostStyle() {
+		if (!toolbarPosition) return '';
+		return `left:${toolbarPosition.x}px;top:${toolbarPosition.y}px;right:auto;bottom:auto;`;
+	}
+
+	function clampToolbarPosition(pos: { x: number; y: number }) {
+		const width = 380;
+		const height = showSettings ? 420 : 70;
+		return {
+			x: Math.max(8, Math.min(window.innerWidth - width - 8, pos.x)),
+			y: Math.max(8, Math.min(window.innerHeight - height - 8, pos.y))
+		};
+	}
 
 	function makeId() {
 		return `ann_${Math.random().toString(36).slice(2, 10)}`;
@@ -419,20 +460,98 @@
 		pendingMultiElements = [];
 	}
 
+	function updateHoverFromPoint(clientX: number, clientY: number) {
+		if (!isActive || pendingAnnotation || editingAnnotation) {
+			hoverInfo = null;
+			return;
+		}
+
+		const target = deepElementFromPoint(clientX, clientY);
+		if (!target) {
+			hoverInfo = null;
+			return;
+		}
+
+		if (closestCrossingShadow(target, '[data-feedback-toolbar]')) {
+			hoverInfo = null;
+			return;
+		}
+		if (closestCrossingShadow(target, '[data-annotation-popup]')) {
+			hoverInfo = null;
+			return;
+		}
+		if (closestCrossingShadow(target, '[data-annotation-marker]')) {
+			hoverInfo = null;
+			return;
+		}
+
+		const rect = target.getBoundingClientRect();
+		if (rect.width < 2 || rect.height < 2) {
+			hoverInfo = null;
+			return;
+		}
+
+		const { name, path } = identifyElement(target);
+		hoverInfo = {
+			name,
+			path,
+			rect: { x: rect.left, y: rect.top, width: rect.width, height: rect.height }
+		};
+		hoverPosition = { x: clientX + 12, y: clientY + 14 };
+	}
+
+	function collectDragSelectionElements(rect: {
+		left: number;
+		top: number;
+		right: number;
+		bottom: number;
+	}) {
+		const found: Array<{ element: HTMLElement; rect: DOMRect; name: string; path: string }> = [];
+		const seen: HTMLElement[] = [];
+		const elements = Array.from(document.querySelectorAll('body *')) as HTMLElement[];
+
+		for (const element of elements) {
+			if (seen.includes(element)) continue;
+			if (closestCrossingShadow(element, '[data-feedback-toolbar]')) continue;
+			if (closestCrossingShadow(element, '[data-annotation-popup]')) continue;
+			if (closestCrossingShadow(element, '[data-annotation-marker]')) continue;
+			const box = element.getBoundingClientRect();
+			if (box.width < 3 || box.height < 3) continue;
+			if (
+				box.right < rect.left ||
+				box.left > rect.right ||
+				box.bottom < rect.top ||
+				box.top > rect.bottom
+			) {
+				continue;
+			}
+			const { name, path } = identifyElement(element);
+			found.push({ element, rect: box, name, path });
+			seen.push(element);
+		}
+
+		return found;
+	}
+
 	function handleDocumentClick(event: MouseEvent) {
+		if (suppressClickOnce) {
+			suppressClickOnce = false;
+			return;
+		}
 		if (!isActive || pendingAnnotation || editingAnnotation) return;
 
-		const target = event.target as HTMLElement | null;
+		const target =
+			deepElementFromPoint(event.clientX, event.clientY) ?? (event.target as HTMLElement | null);
 		if (!target) return;
 
 		if (closestCrossingShadow(target, '[data-feedback-toolbar]')) return;
 		if (closestCrossingShadow(target, '[data-annotation-popup]')) return;
 		if (closestCrossingShadow(target, '[data-annotation-marker]')) return;
 
-		if (event.metaKey && event.shiftKey) {
+		if ((event.metaKey || event.ctrlKey) && event.shiftKey) {
 			const rect = target.getBoundingClientRect();
 			const { name, path } = identifyElement(target);
-			pendingMultiElements.push({ element: target, rect, name, path });
+			pendingMultiElements = [...pendingMultiElements, { element: target, rect, name, path }];
 			tooltip = `${pendingMultiElements.length} selected`;
 			setTimeout(() => (tooltip = ''), 800);
 			event.preventDefault();
@@ -445,6 +564,132 @@
 			event.preventDefault();
 			event.stopPropagation();
 		}
+	}
+
+	function handleDocumentMouseMove(event: MouseEvent) {
+		updateHoverFromPoint(event.clientX, event.clientY);
+
+		if (toolbarDragStart) {
+			const deltaX = event.clientX - toolbarDragStart.mouseX;
+			const deltaY = event.clientY - toolbarDragStart.mouseY;
+			const next = clampToolbarPosition({
+				x: toolbarDragStart.x + deltaX,
+				y: toolbarDragStart.y + deltaY
+			});
+			toolbarPosition = next;
+			return;
+		}
+
+		if (!dragStart) return;
+		dragCurrent = { x: event.clientX, y: event.clientY };
+		const distanceSq =
+			(dragCurrent.x - dragStart.x) * (dragCurrent.x - dragStart.x) +
+			(dragCurrent.y - dragStart.y) * (dragCurrent.y - dragStart.y);
+		if (distanceSq > 64) {
+			isSelectionDragging = true;
+		}
+	}
+
+	function handleDocumentMouseDown(event: MouseEvent) {
+		if (!isActive || pendingAnnotation || editingAnnotation) return;
+		if (event.button !== 0) return;
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		if (closestCrossingShadow(target, '[data-feedback-toolbar]')) return;
+		if (closestCrossingShadow(target, '[data-annotation-popup]')) return;
+		if (closestCrossingShadow(target, '[data-annotation-marker]')) return;
+		dragStart = { x: event.clientX, y: event.clientY };
+		dragCurrent = { x: event.clientX, y: event.clientY };
+	}
+
+	function handleDocumentMouseUp(event: MouseEvent) {
+		if (toolbarDragStart) {
+			toolbarDragStart = null;
+			if (toolbarPosition) {
+				try {
+					localStorage.setItem(TOOLBAR_POSITION_KEY, JSON.stringify(toolbarPosition));
+				} catch {
+					// ignore storage failures
+				}
+			}
+			suppressClickOnce = true;
+		}
+
+		if (!dragStart) return;
+		if (isSelectionDragging && dragCurrent) {
+			const left = Math.min(dragStart.x, dragCurrent.x);
+			const top = Math.min(dragStart.y, dragCurrent.y);
+			const right = Math.max(dragStart.x, dragCurrent.x);
+			const bottom = Math.max(dragStart.y, dragCurrent.y);
+			const elements = collectDragSelectionElements({ left, top, right, bottom });
+			pendingMultiElements = elements;
+			createMultiPending();
+			suppressClickOnce = true;
+		}
+		dragStart = null;
+		dragCurrent = null;
+		isSelectionDragging = false;
+
+		updateHoverFromPoint(event.clientX, event.clientY);
+	}
+
+	function handleScrollOrResize() {
+		if (toolbarPosition) {
+			toolbarPosition = clampToolbarPosition(toolbarPosition);
+		}
+		if (hoverInfo) {
+			updateHoverFromPoint(hoverPosition.x - 12, hoverPosition.y - 14);
+		}
+	}
+
+	function startToolbarDrag(event: MouseEvent) {
+		if (event.button !== 0) return;
+		if (!isActive) return;
+		const target = event.target as HTMLElement;
+		if (
+			target.closest('button') ||
+			target.closest('input') ||
+			target.closest('select') ||
+			target.closest('textarea') ||
+			target.closest('label')
+		) {
+			return;
+		}
+
+		const base = toolbarPosition ?? {
+			x: window.innerWidth - 16 - 380,
+			y: window.innerHeight - 16 - 70
+		};
+		toolbarDragStart = {
+			mouseX: event.clientX,
+			mouseY: event.clientY,
+			x: base.x,
+			y: base.y
+		};
+	}
+
+	function setMarkerHoverRects(annotation: AnnotationType | null) {
+		if (!annotation) {
+			hoveredMarkerRects = [];
+			return;
+		}
+		if (annotation.elementBoundingBoxes?.length) {
+			hoveredMarkerRects = annotation.elementBoundingBoxes;
+			return;
+		}
+		if (annotation.boundingBox) {
+			hoveredMarkerRects = [annotation.boundingBox];
+			return;
+		}
+		const markerX = (annotation.x / 100) * window.innerWidth;
+		const markerY = annotation.isFixed ? annotation.y : annotation.y - window.scrollY;
+		const elementUnder = deepElementFromPoint(markerX, markerY);
+		if (elementUnder) {
+			const rect = elementUnder.getBoundingClientRect();
+			hoveredMarkerRects = [{ x: rect.left, y: rect.top, width: rect.width, height: rect.height }];
+			return;
+		}
+		hoveredMarkerRects = [];
 	}
 
 	function handleKeyUp(event: KeyboardEvent) {
@@ -501,6 +746,10 @@
 			if (raw) settings = { ...DEFAULT_SETTINGS, ...JSON.parse(raw) };
 			const theme = localStorage.getItem('feedback-toolbar-theme');
 			if (theme) isDarkMode = theme === 'dark';
+			const savedPos = localStorage.getItem(TOOLBAR_POSITION_KEY);
+			if (savedPos) {
+				toolbarPosition = clampToolbarPosition(JSON.parse(savedPos));
+			}
 		} catch {
 			// ignore local storage failures
 		}
@@ -563,7 +812,12 @@
 		}
 
 		document.addEventListener('click', handleDocumentClick, true);
+		document.addEventListener('mousedown', handleDocumentMouseDown, true);
+		document.addEventListener('mousemove', handleDocumentMouseMove, true);
+		document.addEventListener('mouseup', handleDocumentMouseUp, true);
 		document.addEventListener('keyup', handleKeyUp, true);
+		window.addEventListener('scroll', handleScrollOrResize, true);
+		window.addEventListener('resize', handleScrollOrResize);
 	});
 
 	$effect(() => {
@@ -578,15 +832,59 @@
 
 	onDestroy(() => {
 		document.removeEventListener('click', handleDocumentClick, true);
+		document.removeEventListener('mousedown', handleDocumentMouseDown, true);
+		document.removeEventListener('mousemove', handleDocumentMouseMove, true);
+		document.removeEventListener('mouseup', handleDocumentMouseUp, true);
 		document.removeEventListener('keyup', handleKeyUp, true);
+		window.removeEventListener('scroll', handleScrollOrResize, true);
+		window.removeEventListener('resize', handleScrollOrResize);
 		eventSource?.close();
 		if (isFrozen) unfreeze();
 	});
 </script>
 
-<div class="toolbar-host" data-feedback-toolbar>
+<div class="toolbar-host" data-feedback-toolbar style={getToolbarHostStyle()}>
 	{#if tooltip}
 		<div class="toast">{tooltip}</div>
+	{/if}
+
+	{#if hoverInfo && !isSelectionDragging}
+		<div
+			class="hover-outline"
+			style={`left:${hoverInfo.rect.x}px;top:${hoverInfo.rect.y}px;width:${hoverInfo.rect.width}px;height:${hoverInfo.rect.height}px;`}
+		></div>
+		<div
+			class="hover-tooltip"
+			style={`left:${Math.min(window.innerWidth - 280, hoverPosition.x)}px;top:${Math.min(window.innerHeight - 64, hoverPosition.y)}px;`}
+		>
+			<div>{hoverInfo.name}</div>
+			<div class="hover-path">{hoverInfo.path}</div>
+		</div>
+	{/if}
+
+	{#if pendingMultiElements.length > 0}
+		{#each pendingMultiElements as pending (pending.path)}
+			<div
+				class="multi-outline"
+				style={`left:${pending.rect.left}px;top:${pending.rect.top}px;width:${pending.rect.width}px;height:${pending.rect.height}px;`}
+			></div>
+		{/each}
+	{/if}
+
+	{#if hoveredMarkerRects.length > 0}
+		{#each hoveredMarkerRects as rect (`${rect.x}:${rect.y}:${rect.width}:${rect.height}`)}
+			<div
+				class="marker-hover-outline"
+				style={`left:${rect.x}px;top:${rect.y}px;width:${rect.width}px;height:${rect.height}px;`}
+			></div>
+		{/each}
+	{/if}
+
+	{#if isSelectionDragging && dragStart && dragCurrent}
+		<div
+			class="selection-rect"
+			style={`left:${Math.min(dragStart.x, dragCurrent.x)}px;top:${Math.min(dragStart.y, dragCurrent.y)}px;width:${Math.abs(dragCurrent.x - dragStart.x)}px;height:${Math.abs(dragCurrent.y - dragStart.y)}px;`}
+		></div>
 	{/if}
 
 	{#if showMarkers && isActive}
@@ -595,6 +893,8 @@
 				class="marker"
 				data-annotation-marker
 				style={`left:${annotation.x}%;top:${annotation.isFixed ? annotation.y : annotation.y - window.scrollY}px;background:${settings.annotationColor};`}
+				onmouseenter={() => setMarkerHoverRects(annotation)}
+				onmouseleave={() => setMarkerHoverRects(null)}
 				onclick={(event) => {
 					event.stopPropagation();
 					if (settings.markerClickBehavior === 'delete') {
@@ -651,7 +951,14 @@
 		</div>
 	{/if}
 
-	<div class:light={!isDarkMode} class="toolbar" data-feedback-toolbar>
+	<div
+		class:light={!isDarkMode}
+		class="toolbar"
+		data-feedback-toolbar
+		role="toolbar"
+		tabindex="-1"
+		onmousedown={startToolbarDrag}
+	>
 		<button onclick={() => (isActive = !isActive)} data-active={isActive}
 			>{isActive ? 'On' : 'Off'}</button
 		>
@@ -758,6 +1065,57 @@
 			sans-serif;
 	}
 
+	.hover-outline,
+	.marker-hover-outline,
+	.multi-outline,
+	.selection-rect {
+		position: fixed;
+		pointer-events: none;
+	}
+
+	.hover-outline {
+		border: 2px solid #3c82f7;
+		background: rgba(60, 130, 247, 0.08);
+		z-index: 100001;
+	}
+
+	.marker-hover-outline {
+		border: 2px solid #22c55e;
+		background: rgba(34, 197, 94, 0.08);
+		z-index: 100002;
+	}
+
+	.multi-outline {
+		border: 2px dashed #f59e0b;
+		background: rgba(245, 158, 11, 0.06);
+		z-index: 100001;
+	}
+
+	.selection-rect {
+		border: 1px dashed #3c82f7;
+		background: rgba(60, 130, 247, 0.12);
+		z-index: 100003;
+	}
+
+	.hover-tooltip {
+		position: fixed;
+		max-width: 260px;
+		padding: 6px 8px;
+		border-radius: 8px;
+		background: rgba(11, 15, 25, 0.92);
+		border: 1px solid rgba(106, 143, 255, 0.45);
+		color: #fff;
+		font-size: 11px;
+		line-height: 1.3;
+		pointer-events: none;
+		z-index: 100004;
+	}
+
+	.hover-path {
+		opacity: 0.78;
+		margin-top: 3px;
+	}
+
 	.toolbar {
 		display: flex;
 		flex-wrap: wrap;
@@ -768,6 +1126,12 @@
 		border-radius: 12px;
 		padding: 8px;
 		box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+		cursor: grab;
+		user-select: none;
+	}
+
+	.toolbar:active {
+		cursor: grabbing;
 	}
 
 	.toolbar.light,

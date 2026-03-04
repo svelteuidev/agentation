@@ -34,6 +34,27 @@ export function closestCrossingShadow(element: Element, selector: string): Eleme
 }
 
 /**
+ * Hit-test through open shadow roots and return the deepest HTMLElement.
+ */
+export function deepElementFromPoint(x: number, y: number): HTMLElement | null {
+	if (typeof document === 'undefined') return null;
+
+	let current: Element | null = document.elementFromPoint(x, y);
+	let deepest: HTMLElement | null = current instanceof HTMLElement ? current : null;
+
+	while (current) {
+		const root = current.shadowRoot;
+		if (!root) break;
+		const nested = root.elementFromPoint(x, y);
+		if (!nested || nested === current) break;
+		current = nested;
+		if (current instanceof HTMLElement) deepest = current;
+	}
+
+	return deepest;
+}
+
+/**
  * Checks if an element is inside a shadow DOM
  */
 export function isInShadowDOM(element: Element): boolean {
