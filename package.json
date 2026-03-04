@@ -1,6 +1,8 @@
 {
 	"name": "agentation-svelte",
 	"version": "0.0.1",
+	"description": "Visual feedback for AI coding agents in Svelte",
+	"license": "PolyForm-Shield-1.0.0",
 	"scripts": {
 		"dev": "vite dev",
 		"build": "vite build && npm run prepack",
@@ -26,7 +28,8 @@
 	"exports": {
 		".": {
 			"types": "./dist/index.d.ts",
-			"svelte": "./dist/index.js"
+			"svelte": "./dist/index.js",
+			"default": "./dist/index.js"
 		}
 	},
 	"peerDependencies": {
