@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test';
-import { getElementClasses, parseComputedStylesString } from './element-identification.js';
+import {
+	getElementClasses,
+	parseComputedStylesString
+} from '../../src/lib/core/element-identification.js';
 
 describe('element-identification helpers', () => {
 	test('parseComputedStylesString parses style map', () => {

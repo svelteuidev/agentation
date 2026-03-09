@@ -6,8 +6,8 @@ import {
 	loadAnnotations,
 	saveAnnotations,
 	saveAnnotationsWithSyncMarker
-} from './storage.js';
-import type { Annotation } from '../types.js';
+} from '../../src/lib/core/storage.js';
+import type { Annotation } from '../../src/lib/types.js';
 
 class MemoryStorage {
 	private map = new Map<string, string>();

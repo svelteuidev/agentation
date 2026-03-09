@@ -12,6 +12,9 @@
 		computedStyles?: Record<string, string>;
 		popupStyle?: string;
 		allowDelete?: boolean;
+		onSubmit?: (payload: { text: string }) => void;
+		onCancel?: () => void;
+		onDelete?: () => void;
 	};
 
 	export type AnnotationPopupCSSHandle = {
@@ -20,16 +23,11 @@
 </script>
 
 <script lang="ts">
-	import { createEventDispatcher, onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
+	import type { Attachment } from 'svelte/attachments';
 	import { originalSetTimeout } from '../core/freeze-animations.js';
 	import { IconTrash } from './icons/index.js';
 	import './annotation-popup.scss';
-
-	const dispatch = createEventDispatcher<{
-		submit: { text: string };
-		cancel: void;
-		delete: void;
-	}>();
 
 	let {
 		element,
@@ -43,31 +41,25 @@
 		lightMode = false,
 		computedStyles,
 		popupStyle = '',
-		allowDelete = true
+		allowDelete = true,
+		onSubmit,
+		onCancel,
+		onDelete
 	}: AnnotationPopupCSSProps = $props();
 
 	let text = $state('');
 	let isShaking = $state(false);
 	let animState = $state<'initial' | 'enter' | 'entered' | 'exit'>('initial');
+	let isExitActive = $derived(isExiting || animState === 'exit');
 	let isFocused = $state(false);
 	let isStylesExpanded = $state(false);
 	let textareaRef: HTMLTextAreaElement | null = null;
 	let cancelTimer: ReturnType<typeof setTimeout> | null = null;
 	let shakeTimer: ReturnType<typeof setTimeout> | null = null;
 
-	$effect(() => {
-		if (text.length === 0) {
-			text = initialValue;
-		}
-	});
-
-	$effect(() => {
-		if (isExiting && animState !== 'exit') {
-			animState = 'exit';
-		}
-	});
-
 	onMount(() => {
+		text = initialValue;
+
 		const enterTimer = originalSetTimeout(() => {
 			animState = 'enter';
 		}, 0);
@@ -105,14 +97,14 @@
 	function handleCancel() {
 		animState = 'exit';
 		cancelTimer = originalSetTimeout(() => {
-			dispatch('cancel');
+			onCancel?.();
 		}, 150);
 	}
 
 	function handleSubmit() {
 		const trimmed = text.trim();
 		if (!trimmed) return;
-		dispatch('submit', { text: trimmed });
+		onSubmit?.({ text: trimmed });
 	}
 
 	function handleKeyDown(e: KeyboardEvent) {
@@ -131,12 +123,20 @@
 			lightMode ? 'light' : '',
 			animState === 'enter' ? 'enter' : '',
 			animState === 'entered' ? 'entered' : '',
-			animState === 'exit' ? 'exit' : '',
+			isExitActive ? 'exit' : '',
 			isShaking ? 'shake' : ''
 		]
 			.filter(Boolean)
 			.join(' ')
 	);
+
+	const captureTextarea: Attachment<HTMLTextAreaElement> = (node) => {
+		textareaRef = node;
+
+		return () => {
+			if (textareaRef === node) textareaRef = null;
+		};
+	};
 </script>
 
 <div
@@ -206,7 +206,7 @@
 	{/if}
 
 	<textarea
-		bind:this={textareaRef}
+		{@attach captureTextarea}
 		class="textarea"
 		style={`border-color: ${isFocused ? accentColor : ''}`}
 		{placeholder}
@@ -223,7 +223,7 @@
 				<button
 					type="button"
 					class="deleteButton"
-					onclick={() => dispatch('delete')}
+					onclick={() => onDelete?.()}
 					aria-label="Delete annotation"
 				>
 					<IconTrash size={22} />

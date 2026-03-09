@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { generateOutput } from './output.js';
-import type { Annotation } from '../types.js';
+import { generateOutput } from '../../src/lib/core/output.js';
+import type { Annotation } from '../../src/lib/types.js';
 
 const sample: Annotation[] = [
 	{

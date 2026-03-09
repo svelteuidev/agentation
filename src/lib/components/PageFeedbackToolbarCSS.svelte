@@ -1845,7 +1845,7 @@
 				class="hoverTooltip enter"
 				style={`left:${Math.max(8, Math.min(hoverPosition.x, window.innerWidth - 100))}px;top:${Math.max(hoverPosition.y - 42, 8)}px;`}
 			>
-				<div class="hoverReactPath">{hoverInfo.path}</div>
+				<div class="hoverPath">{hoverInfo.path}</div>
 				<div class="hoverElementName">{hoverInfo.name}</div>
 			</div>
 		{/if}
@@ -1896,9 +1896,9 @@
 					pendingAnnotation.isFixed
 				)}
 				allowDelete={false}
-				on:submit={(event) => addAnnotation(event.detail.text)}
-				on:cancel={cancelPendingAnnotation}
-				on:delete={cancelPendingAnnotation}
+				onSubmit={({ text }) => addAnnotation(text)}
+				onCancel={cancelPendingAnnotation}
+				onDelete={cancelPendingAnnotation}
 			/>
 		{/if}
 
@@ -1929,8 +1929,8 @@
 					editingAnnotation.y,
 					editingAnnotation.isFixed
 				)}
-				on:submit={(event) => submitEdit(event.detail.text)}
-				on:cancel={() => {
+				onSubmit={({ text }) => submitEdit(text)}
+				onCancel={() => {
 					editExiting = true;
 					setTimeout(() => {
 						editingAnnotation = null;
@@ -1939,7 +1939,7 @@
 						redrawCanvas();
 					}, 150);
 				}}
-				on:delete={() => {
+				onDelete={() => {
 					const id = editingAnnotation?.id;
 					editingAnnotation = null;
 					editExiting = false;

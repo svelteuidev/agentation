@@ -26,48 +26,10 @@ export type {
 	AnnotationPopupCSSHandle
 } from './components/AnnotationPopupCSS.svelte';
 
-export * from './components/icons/index.js';
+export * from './icons.js';
 
-export {
-	identifyElement,
-	identifyAnimationElement,
-	getElementPath,
-	getNearbyText,
-	getElementClasses,
-	deepElementFromPoint,
-	isInShadowDOM,
-	getShadowHost,
-	closestCrossingShadow,
-	getNearbyElements,
-	getComputedStylesSnapshot,
-	getDetailedComputedStyles,
-	getForensicComputedStyles,
-	parseComputedStylesString,
-	getAccessibilityInfo,
-	getFullElementPath
-} from './core/element-identification.js';
+export * from './element-identification.js';
 
-export {
-	loadAnnotations,
-	saveAnnotations,
-	getStorageKey,
-	clearAnnotations,
-	loadAllAnnotations,
-	saveAnnotationsWithSyncMarker,
-	getUnsyncedAnnotations,
-	clearSyncMarkers,
-	getSessionStorageKey,
-	loadSessionId,
-	saveSessionId,
-	clearSessionId
-} from './core/storage.js';
+export * from './storage.js';
 
-export {
-	listSessions,
-	createSession,
-	getSession,
-	syncAnnotation,
-	updateAnnotation,
-	deleteAnnotation,
-	requestAction
-} from './core/sync.js';
+export * from './sync.js';
